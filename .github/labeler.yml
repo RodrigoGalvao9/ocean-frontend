@@ -1,0 +1,42 @@
+# Path-based labels, applied by .github/workflows/labeler.yml.
+# This file owns ONLY labels that are fully determined by the files a PR touches.
+# Type labels (bug, enhancement, ...) come from the PR title, see the workflow.
+
+"area: ui":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/components/**"
+          - "src/pages/**"
+          - "src/App.tsx"
+          - "src/main.tsx"
+          - "src/index.css"
+          - "index.html"
+          - "public/**"
+
+"area: client":
+  - changed-files:
+      - any-glob-to-any-file: ["src/services/**", "src/hooks/**", "src/types/**"]
+
+"area: build":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "vite.config.ts"
+          - "tsconfig*.json"
+          - ".oxlintrc.json"
+          - ".env.example"
+
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file: ["package.json", "package-lock.json"]
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: ["README.md"]
+
+tests:
+  - changed-files:
+      - any-glob-to-any-file: ["**/*.test.ts", "**/*.test.tsx", "tests/**"]
+
+ci:
+  - changed-files:
+      - any-glob-to-any-file: [".github/**"]

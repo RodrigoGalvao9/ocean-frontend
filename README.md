@@ -38,25 +38,26 @@ npm run preview
 
 The deployable output is the `dist` directory.
 
-## Cloudflare Pages
+## Deploy (GitHub Pages)
 
-- Build command: `npm run build`
-- Build output directory: `dist`
-- Environment variable: `VITE_API_URL=https://your-ocean-agent-api.example`
+The site is published by `.github/workflows/deploy-pages.yml` on every push to
+`main`. It builds with `npm run build` and uploads `dist`.
 
-The included `public/_redirects` file provides the SPA fallback for direct
-chat routes.
+- Repository secret: `VITE_API_URL` (the public URL of the Ocean Agent API).
+- `vite.config.ts` sets `base: '/ocean-frontend/'`, the sub-path GitHub Pages
+  serves this repository from.
+- GitHub Pages has no SPA fallback. The app currently has a single route, so
+  direct links are not an issue; adding routes needs a `404.html` redirect or a
+  hash router.
 
 ## Security headers (CSP)
 
 `npm run build` generates a Content-Security-Policy using the origin from
 `VITE_API_URL` (so `connect-src` only allows the app itself and the API):
 
-- a `<meta http-equiv="Content-Security-Policy">` tag in `dist/index.html`, which is
-  what GitHub Pages serves (Pages cannot set HTTP headers);
-- `dist/_headers`, applied as real HTTP headers by Cloudflare. It also adds
-  `frame-ancestors 'none'` (ignored in `<meta>`), `X-Content-Type-Options`,
-  `Referrer-Policy` and `Permissions-Policy`.
+a `<meta http-equiv="Content-Security-Policy">` tag in `dist/index.html`.
+GitHub Pages cannot set HTTP headers, so directives that only work as headers
+(`frame-ancestors`) and headers such as `X-Content-Type-Options` are not available.
 
 The policy is not injected by `npm run dev`. If you add third-party scripts, fonts or
 images, extend the directives in `vite.config.ts`.
@@ -88,7 +89,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
-        "https://your-ocean-pages-domain.pages.dev",
+        "https://rodrigogalvao9.github.io",
     ],
     allow_credentials=False,
     allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
@@ -96,7 +97,7 @@ app.add_middleware(
 )
 ```
 
-Add the exact Cloudflare Pages custom-domain origin as well. This frontend
+If you add a custom domain, allow its origin as well. This frontend
 repository does not modify or bypass the backend.
 
 ## Implemented conversation capabilities

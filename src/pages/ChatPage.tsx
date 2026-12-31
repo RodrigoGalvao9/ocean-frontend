@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { API_BASE_URL } from '../services/api'
 import { useChat } from '../hooks/useChat'
 import Sidebar from '../components/layout/Sidebar'
 import Header from '../components/layout/Header'
 import ChatWindow from '../components/chat/ChatWindow'
+import { conversationTitle } from '../utils/conversationTitle'
 
 export default function ChatPage() {
   const chat = useChat()
@@ -20,9 +21,10 @@ export default function ChatPage() {
     return () => window.removeEventListener('resize', handleResize)
   }, [])
 
-  const title = chat.conversationId
-    ? `Conversa ${chat.conversationId.slice(0, 8)}`
-    : 'Nova conversa'
+  const title = useMemo(
+    () => conversationTitle(chat.conversationId, chat.conversations, chat.messages),
+    [chat.conversationId, chat.conversations, chat.messages],
+  )
 
   return (
     <div className="app-shell">
@@ -58,11 +60,11 @@ export default function ChatPage() {
           <section className="settings-dialog" role="dialog" aria-modal="true" aria-label="Configurações">
             <h2>Configurações</h2>
             <label>
-              Endereco da API
+              Endereço da API
               <input value={API_BASE_URL} readOnly />
             </label>
             <p>A URL do backend foi configurada com <code>VITE_API_URL</code>.</p>
-            <button type="button" onClick={() => setSettingsOpen(false)}>Concluido</button>
+            <button type="button" onClick={() => setSettingsOpen(false)}>Concluído</button>
           </section>
         </div>
       )}

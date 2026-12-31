@@ -1,21 +1,23 @@
-import { Compass, Ship, ShieldCheck, Waves } from 'lucide-react'
+import { BookOpen, Fish, Waves, Wind } from 'lucide-react'
 
+// Each suggestion maps to something Ocean can really answer: sea conditions, fishing closures
+// (defeso) and the knowledge base (tide glossary, Beaufort scale). Keep it that way.
 const suggestions = [
   {
-    title: 'Explique a navegação marítima.',
-    icon: Compass,
-  },
-  {
-    title: 'Quais são os principais tipos de embarcações?',
-    icon: Ship,
-  },
-  {
-    title: 'Explique a segurança marítima.',
-    icon: ShieldCheck,
-  },
-  {
-    title: 'O que você sabe sobre rotas oceânicas?',
+    title: 'Como está o mar em Recife agora?',
     icon: Waves,
+  },
+  {
+    title: 'Existe defeso da lagosta em Pernambuco?',
+    icon: Fish,
+  },
+  {
+    title: 'O que é preamar?',
+    icon: BookOpen,
+  },
+  {
+    title: 'Como funciona a escala Beaufort?',
+    icon: Wind,
   },
 ]
 
@@ -28,10 +30,10 @@ export default function EmptyState({ onSuggestion }: EmptyStateProps) {
     <div className="empty-state">
       <div className="empty-emblem"><Waves size={30} /></div>
       <p className="empty-eyebrow">INTELIGÊNCIA MARÍTIMA</p>
-      <h1>Como posso ajudar na navegação?</h1>
+      <h1>O que você quer saber sobre o mar?</h1>
       <p className="empty-description">
-        Pergunte sobre embarcacoes, rotas, navegacao, operacoes
-        marítimas ou conhecimento oceânico.
+        Consulte as condições do mar, a tábua de marés, os períodos de defeso
+        da pesca e conceitos como preamar e a escala Beaufort.
       </p>
       <div className="suggestion-grid">
         {suggestions.map(({ title, icon: Icon }) => (

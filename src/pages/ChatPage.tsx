@@ -42,6 +42,7 @@ export default function ChatPage() {
           messages={chat.messages}
           isLoading={chat.isLoading}
           error={chat.error}
+          notice={chat.notice}
           onSend={(message) => void chat.sendMessage(message)}
         />
       </section>

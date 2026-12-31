@@ -77,28 +77,28 @@ The response provides `conversation_id`, `response`, `request_id`, and
 Sources are also restored from the stored assistant message metadata when
 opening an existing conversation.
 
-## CORS
+## CORS and session
 
-The current backend code does not install FastAPI `CORSMiddleware`. Its API
-must allow the frontend origins before browser requests work:
+The API installs `CORSMiddleware` with `allow_credentials=True`, and this client sends every
+request with `credentials: 'include'`. Conversation ownership is a signed `ocean_session`
+cookie set by the API, so the browser must be allowed to store a cross-site cookie
+(the frontend and the API live on different sites). There is no client-side identifier.
 
-```python
-from fastapi.middleware.cors import CORSMiddleware
+The API must list the frontend origins in its `CORS_ORIGINS` setting (origins only, no path):
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "https://rodrigogalvao9.github.io",
-    ],
-    allow_credentials=False,
-    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type"],
-)
+```text
+CORS_ORIGINS=http://localhost:5173,https://rodrigogalvao9.github.io
 ```
 
-If you add a custom domain, allow its origin as well. This frontend
-repository does not modify or bypass the backend.
+If you add a custom domain, add its origin as well. This frontend repository does not modify or
+bypass the backend.
+
+Errors the client handles on purpose:
+
+- `404` on a conversation (API restarted or the session changed): the conversation is dropped,
+  a new one is started with the same message and the user is told.
+- `429`: shows the wait from the `Retry-After` header (exposed by the API's CORS config).
+- `413`: asks the user to shorten the message.
 
 ## Implemented conversation capabilities
 

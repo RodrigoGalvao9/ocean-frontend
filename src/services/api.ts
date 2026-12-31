@@ -1,3 +1,4 @@
+import { httpErrorMessage, parseRetryAfter } from './httpErrors'
 import type {
   ChatRequest,
   ChatResponse,
@@ -7,11 +8,19 @@ import type {
 
 export class ApiError extends Error {
   readonly status?: number
+  /** Seconds from the `Retry-After` header of a 429, when the API sent one. */
+  readonly retryAfterSeconds: number | null
 
-  constructor(message: string, status?: number) {
+  constructor(message: string, status?: number, retryAfterSeconds: number | null = null) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.retryAfterSeconds = retryAfterSeconds
+  }
+
+  /** The conversation does not exist for this session (API restarted, cookie changed...). */
+  get isConversationGone(): boolean {
+    return this.status === 404
   }
 }
 
@@ -20,27 +29,6 @@ const configuredUrl = import.meta.env.VITE_API_URL?.trim()
 export const API_BASE_URL = (
   configuredUrl || 'http://localhost:8000'
 ).replace(/\/+$/, '')
-
-const CLIENT_ID_KEY = 'ocean:client-id'
-let memoryClientId: string | null = null
-
-/**
- * Identificador anônimo e aleatório deste navegador. A API usa para que cada pessoa
- * enxergue só as próprias conversas (não é login). Se o localStorage estiver bloqueado,
- * vale só enquanto a aba estiver aberta.
- */
-function getClientId(): string {
-  try {
-    const stored = localStorage.getItem(CLIENT_ID_KEY)
-    if (stored) return stored
-    const created = crypto.randomUUID().replace(/-/g, '')
-    localStorage.setItem(CLIENT_ID_KEY, created)
-    return created
-  } catch {
-    memoryClientId ??= crypto.randomUUID().replace(/-/g, '')
-    return memoryClientId
-  }
-}
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   let response: Response
@@ -51,7 +39,6 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
       credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
-        'X-Client-Id': getClientId(),
         ...options?.headers,
       },
     })
@@ -62,14 +49,19 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   }
 
   if (!response.ok) {
-    let detail = `A requisição à API falhou (${response.status}).`
+    let detail: string | undefined
     try {
-      const body = (await response.json()) as { detail?: string }
-      if (body.detail) detail = body.detail
+      const body = (await response.json()) as { detail?: unknown }
+      if (typeof body.detail === 'string') detail = body.detail
     } catch {
       // Keep the status-based fallback for non-JSON error responses.
     }
-    throw new ApiError(detail, response.status)
+    const retryAfter = parseRetryAfter(response.headers.get('Retry-After'))
+    throw new ApiError(
+      httpErrorMessage(response.status, retryAfter, detail),
+      response.status,
+      retryAfter,
+    )
   }
 
   if (response.status === 204) return undefined as T

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api } from '../services/api'
+import { ApiError, api } from '../services/api'
 import { sendChatMessage } from '../services/chatService'
-import type { ChatMessage, ConversationSummary } from '../types/chat'
+import type { ChatMessage, ChatResponse, ConversationSummary } from '../types/chat'
 
 export function useChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -9,6 +9,8 @@ export function useChat() {
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Informational (not a failure): e.g. the conversation was lost and a new one was started.
+  const [notice, setNotice] = useState<string | null>(null)
 
   const refreshConversations = useCallback(async () => {
     try {
@@ -26,37 +28,48 @@ export function useChat() {
     setMessages([])
     setConversationId(null)
     setError(null)
+    setNotice(null)
   }, [])
 
   const openConversation = useCallback(async (id: string) => {
     setIsLoading(true)
     setError(null)
+    setNotice(null)
     try {
       const conversation = await api.getConversation(id)
       setConversationId(conversation.id)
       setMessages(conversation.messages)
     } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : 'Não foi possível abrir a conversa.',
-      )
+      if (caught instanceof ApiError && caught.isConversationGone) {
+        setNotice('Essa conversa não existe mais (o servidor reiniciou ou a sessão mudou).')
+        await refreshConversations()
+      } else {
+        setError(
+          caught instanceof Error ? caught.message : 'Não foi possível abrir a conversa.',
+        )
+      }
     } finally {
       setIsLoading(false)
     }
-  }, [])
+  }, [refreshConversations])
 
   const deleteConversation = useCallback(
     async (id: string) => {
       try {
         await api.deleteConversation(id)
-        if (conversationId === id) newConversation()
-        await refreshConversations()
       } catch (caught) {
-        setError(
-          caught instanceof Error
-            ? caught.message
-            : 'Não foi possível excluir a conversa.',
-        )
+        // Already gone on the server is the outcome the user wanted.
+        if (!(caught instanceof ApiError && caught.isConversationGone)) {
+          setError(
+            caught instanceof Error
+              ? caught.message
+              : 'Não foi possível excluir a conversa.',
+          )
+          return
+        }
       }
+      if (conversationId === id) newConversation()
+      await refreshConversations()
     },
     [conversationId, newConversation, refreshConversations],
   )
@@ -67,14 +80,31 @@ export function useChat() {
       if (!message || isLoading) return
 
       setError(null)
-      setMessages((current) => [
-        ...current,
-        { role: 'user', content: message },
-      ])
+      setNotice(null)
+      const userMessage: ChatMessage = { role: 'user', content: message }
+      setMessages((current) => [...current, userMessage])
       setIsLoading(true)
 
       try {
-        const response = await sendChatMessage(message, conversationId)
+        let response: ChatResponse
+        try {
+          response = await sendChatMessage(message, conversationId)
+        } catch (caught) {
+          const conversationLost =
+            conversationId !== null &&
+            caught instanceof ApiError &&
+            caught.isConversationGone
+          if (!conversationLost) throw caught
+          // The API no longer knows this conversation (restart or new session). Start a new
+          // one with the same message instead of failing forever, and say so.
+          setConversationId(null)
+          setMessages([userMessage])
+          setNotice(
+            'A conversa anterior não existe mais (o servidor reiniciou ou a sessão mudou). ' +
+              'Comecei uma nova conversa com a sua mensagem; o histórico anterior não foi mantido.',
+          )
+          response = await sendChatMessage(message, null)
+        }
         setConversationId(response.conversation_id)
         setMessages((current) => [
           ...current,
@@ -104,6 +134,7 @@ export function useChat() {
     conversations,
     isLoading,
     error,
+    notice,
     sendMessage,
     newConversation,
     openConversation,

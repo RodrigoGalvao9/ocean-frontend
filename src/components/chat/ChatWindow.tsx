@@ -8,6 +8,7 @@ interface ChatWindowProps {
   messages: ChatMessageType[]
   isLoading: boolean
   error: string | null
+  notice: string | null
   onSend: (message: string) => void
 }
 
@@ -15,6 +16,7 @@ export default function ChatWindow({
   messages,
   isLoading,
   error,
+  notice,
   onSend,
 }: ChatWindowProps) {
   const endRef = useRef<HTMLDivElement>(null)
@@ -44,6 +46,11 @@ export default function ChatWindow({
                 <div className="typing-dots"><i /><i /><i /></div>
               </div>
             )}
+            {notice && (
+              <div className="notice-message" role="status">
+                {notice}
+              </div>
+            )}
             {error && (
               <div className="error-message" role="alert">
                 {error}
@@ -52,6 +59,9 @@ export default function ChatWindow({
             <div ref={endRef} />
           </div>
         </div>
+      )}
+      {notice && messages.length === 0 && (
+        <div className="notice-message empty-error" role="status">{notice}</div>
       )}
       {error && messages.length === 0 && (
         <div className="error-message empty-error" role="alert">{error}</div>
